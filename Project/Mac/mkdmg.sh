@@ -24,10 +24,18 @@ fi
 
 APPNAME_lower=`echo ${APPNAME} |awk '{print tolower($0)}'`
 KIND_lower=`echo ${KIND} |awk '{print tolower($0)}'`
-SIGNATURE="MediaArea.net"
+SIGNATURE="${MACOS_CODESIGN_IDENTITY}"
 FILES="tmp-${APPNAME}_${KIND}"
 TEMPDMG="tmp-${APPNAME}_${KIND}.dmg"
-FINALDMG="${APPNAME/ /}_${KIND}_${VERSION}_Mac.dmg"
+FINALDMG="${APPNAME// /}_${KIND}_${VERSION}_Mac.dmg"
+
+# Sign only when an identity is provided, so that the package can also be
+# built without the Developer ID certificates
+codesign_file() {
+    if [ -n "${SIGNATURE}" ] ; then
+        codesign -f --deep --options=runtime -s "Developer ID Application: ${SIGNATURE}" --verbose "$1"
+    fi
+}
 
 # Clean up
 rm -fr "${FILES}-Root"
@@ -63,10 +71,14 @@ if [ "$KIND" = "CLI" ]; then
 
     mkdir -p "${FILES}-Root/usr/local/bin"
     cp "../GNU/CLI/${APPNAME_lower}" "${FILES}-Root/usr/local/bin"
-    codesign --deep --options=runtime -f -s "Developer ID Application: ${SIGNATURE}" --verbose "${FILES}-Root/usr/local/bin/${APPNAME_lower}"
+    codesign_file "${FILES}-Root/usr/local/bin/${APPNAME_lower}"
 
-    pkgbuild --root "${FILES}-Root" --identifier "net.mediaarea.${APPNAME_lower}.mac-${KIND_lower}" --sign "Developer ID Installer: ${SIGNATURE}" --version "${VERSION}" "${FILES}/${APPNAME_lower}.pkg"
-    codesign --deep --options=runtime -f -s "Developer ID Application: ${SIGNATURE}" --verbose "${FILES}/${APPNAME_lower}.pkg"
+    if [ -n "${SIGNATURE}" ] ; then
+        pkgbuild --root "${FILES}-Root" --identifier "net.mediaarea.${APPNAME_lower}.mac-${KIND_lower}" --sign "Developer ID Installer: ${SIGNATURE}" --version "${VERSION}" "${FILES}/${APPNAME_lower}.pkg"
+    else
+        pkgbuild --root "${FILES}-Root" --identifier "net.mediaarea.${APPNAME_lower}.mac-${KIND_lower}" --version "${VERSION}" "${FILES}/${APPNAME_lower}.pkg"
+    fi
+    codesign_file "${FILES}/${APPNAME_lower}.pkg"
 
 fi
 
@@ -106,13 +118,15 @@ if [ "$KIND" = "GUI" ]; then
             sed -i '' 's/_debug//g' Resources/Info.plist
         fi
         popd
-        codesign --deep --options=runtime -f -s "Developer ID Application: ${SIGNATURE}" --verbose "${FILES}/${APPNAME}.app/Contents/Frameworks/${FRAMEWORK}.framework"
+        codesign_file "${FILES}/${APPNAME}.app/Contents/Frameworks/${FRAMEWORK}.framework"
     done
 
-    find "${FILES}/${APPNAME}.app/Contents/PlugIns" -name "*.dylib" -exec codesign -f -s "Developer ID Application: ${SIGNATURE}" --verbose "{}" \;
+    if [ -n "${SIGNATURE}" ] ; then
+        find "${FILES}/${APPNAME}.app/Contents/PlugIns" -name "*.dylib" -exec codesign -f -s "Developer ID Application: ${SIGNATURE}" --verbose "{}" \;
+    fi
 
-    codesign --deep --options=runtime -f -s "Developer ID Application: ${SIGNATURE}" --verbose "${FILES}/${APPNAME}.app/Contents/MacOS/${APPNAME}"
-    codesign --deep --options=runtime -f -s "Developer ID Application: ${SIGNATURE}" --verbose "${FILES}/${APPNAME}.app"
+    codesign_file "${FILES}/${APPNAME}.app/Contents/MacOS/${APPNAME}"
+    codesign_file "${FILES}/${APPNAME}.app"
 fi
 
 echo
@@ -144,7 +158,7 @@ echo
 echo ========== Convert to compressed image ==========
 echo
 hdiutil convert "${TEMPDMG}" -format UDBZ -o "${FINALDMG}"
-codesign --deep --options=runtime --force --verbose --sign "Developer ID Application: ${SIGNATURE}" "${FINALDMG}"
+codesign_file "${FINALDMG}"
 
 unset -v APPNAME APPNAME_lower KIND KIND_lower VERSION SIGNATURE
 unset -v TEMPDMG FINALDMG FILES DEVICE

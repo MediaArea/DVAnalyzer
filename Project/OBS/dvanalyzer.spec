@@ -16,7 +16,7 @@ Group:			Productivity/Multimedia/Other
 License:		GPL-3.0-or-later
 URL:			http://avpreserve.com/dvanalyzer/
 Packager:		Jerome Martinez <zen@mediaarea.net>
-Source0:		dvanalyzer_%{version}-1.tar.gz
+Source0:		dvanalyzer_%{version}.tar.xz
 Prefix:		%{_prefix}
 BuildRoot:		%{_tmppath}/%{name}-%{version}-%{release}-root
 BuildRequires:	dos2unix
@@ -224,6 +224,4 @@ popd
 %endif
 
 %changelog
-* Tue Jan 01 2009 Jerome Martinez <zen@mediaarea.net> - 1.4.2-0
-- See History.txt for more info and real dates
 
